@@ -1,61 +1,118 @@
 import { useState } from 'react'
 
-// The blank starting values for the form.
+// The blank starting values for the text fields.
 const emptyForm = {
   name: '',
-  country: '',
-  coords: '',
   visited: '',
   note: '',
 }
 
-// "props" are the things App.jsx hands to this component.
-// onAdd = what to do with a finished place, onCancel = what to do on Cancel.
 function AddPlaceForm({ onAdd, onCancel }) {
   const [form, setForm] = useState(emptyForm)
+
+  // What you typed into the search box.
+  const [query, setQuery] = useState('')
+  // The list of matches that came back from the search.
+  const [results, setResults] = useState([])
+  // The match you picked (holds the coordinates and country).
+  const [chosen, setChosen] = useState(null)
+  // True while we're waiting for the search to answer.
+  const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
 
-  // Runs every time you type in any field. event.target tells us
-  // which field changed (by its name) and its new value.
   function handleChange(event) {
     const { name, value } = event.target
     setForm({ ...form, [name]: value })
   }
 
-  // Runs when you press the Add button.
-  function handleSubmit(event) {
-    event.preventDefault() // stops the browser from reloading the page
+  // Sends the search to Nominatim. "async" lets us use "await" below.
+  async function handleSearch() {
+    const text = query.trim()
+    if (!text) return
 
+    setSearching(true)
+    setError('')
+    setResults([])
+
+    try {
+      // URLSearchParams safely builds the "?q=...&format=..." part.
+      const url =
+        'https://nominatim.openstreetmap.org/search?' +
+        new URLSearchParams({
+          q: text,
+          format: 'jsonv2',
+          addressdetails: '1', // also give us the country
+          limit: '5', // at most 5 matches
+        })
+
+      // "await" pauses here until the internet answers.
+      const response = await fetch(url)
+      if (!response.ok) {
+        throw new Error('Search failed')
+      }
+      const data = await response.json()
+
+      if (data.length === 0) {
+        setError('No matches. Try another spelling, or add the country.')
+      }
+      setResults(data)
+    } catch (err) {
+      console.error(err)
+      setError('Search is unavailable right now. Try again in a moment.')
+    }
+
+    setSearching(false)
+  }
+
+  // Runs when you click one of the search results.
+  function handleChoose(result) {
+    // Nominatim sends lat/lon as text, so we convert them to numbers.
+    const shortName = result.name || result.display_name.split(',')[0]
+
+    setChosen({
+      lat: parseFloat(result.lat),
+      lng: parseFloat(result.lon),
+      country: result.address?.country || '',
+      countryCode: (result.address?.country_code || '').toUpperCase(),
+      label: result.display_name,
+    })
+    setForm({ ...form, name: shortName })
+    setResults([])
+    setError('')
+  }
+
+  // Lets you go back and search again.
+  function handleChange_place() {
+    setChosen(null)
+    setQuery('')
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    if (!chosen) {
+      setError('Search for a place and pick one of the results first.')
+      return
+    }
     if (!form.name.trim()) {
       setError('Please enter a place name.')
       return
     }
 
-    // Turn "48.8566, 2.3522" into two numbers.
-    const parts = form.coords.split(',')
-    const lat = parseFloat(parts[0])
-    const lng = parseFloat(parts[1])
-
-    if (parts.length !== 2 || Number.isNaN(lat) || Number.isNaN(lng)) {
-      setError('Coordinates should look like: 48.8566, 2.3522')
-      return
-    }
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      setError('Latitude must be -90 to 90 and longitude -180 to 180.')
-      return
-    }
-
     onAdd({
-      id: Date.now(), // a unique number: the current time in milliseconds
+      id: Date.now(),
       name: form.name.trim(),
-      country: form.country.trim(),
-      lat,
-      lng,
+      country: chosen.country,
+      countryCode: chosen.countryCode,
+      lat: chosen.lat,
+      lng: chosen.lng,
       visited: form.visited.trim(),
       note: form.note.trim(),
     })
 
     setForm(emptyForm)
+    setChosen(null)
+    setQuery('')
     setError('')
   }
 
@@ -63,33 +120,87 @@ function AddPlaceForm({ onAdd, onCancel }) {
     <form className="form-panel" onSubmit={handleSubmit}>
       <h2>Add a place</h2>
 
-      <label>
-        Place name
-        <input name="name" value={form.name} onChange={handleChange} placeholder="Paris" />
-      </label>
+      {!chosen && (
+        <>
+          <label>
+            Search for a place
+            <div className="search-row">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter would normally submit the whole form.
+                  // Here we make it run the search instead.
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    handleSearch()
+                  }
+                }}
+                placeholder="Paris, Eiffel Tower, Detroit..."
+              />
+              <button
+                type="button"
+                className="search-button"
+                onClick={handleSearch}
+                disabled={searching}
+              >
+                {searching ? '...' : 'Search'}
+              </button>
+            </div>
+          </label>
+
+          {results.length > 0 && (
+            <ul className="result-list">
+              {results.map((result) => (
+                <li key={result.place_id}>
+                  <button type="button" onClick={() => handleChoose(result)}>
+                    {result.display_name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {chosen && (
+        <div className="chosen">
+          <p>{chosen.label}</p>
+          <button type="button" onClick={handleChange_place}>
+            Change place
+          </button>
+        </div>
+      )}
 
       <label>
-        Country
-        <input name="country" value={form.country} onChange={handleChange} placeholder="France" />
+        Name on your globe
+        <input
+          name="name"
+          value={form.name}
+          onChange={handleChange}
+          placeholder="Fills in when you pick a result"
+        />
       </label>
-
-      <label>
-        Coordinates
-        <input name="coords" value={form.coords} onChange={handleChange} placeholder="48.8566, 2.3522" />
-      </label>
-      <p className="hint">
-        In Google Maps, right-click a spot and click the numbers at the top of
-        the menu. That copies the coordinates. Paste them here.
-      </p>
 
       <label>
         When did you visit?
-        <input name="visited" value={form.visited} onChange={handleChange} placeholder="June 2023" />
+        <input
+          name="visited"
+          value={form.visited}
+          onChange={handleChange}
+          placeholder="June 2023"
+        />
       </label>
 
       <label>
         Memory
-        <textarea name="note" value={form.note} onChange={handleChange} rows="3" placeholder="What do you remember?" />
+        <textarea
+          name="note"
+          value={form.note}
+          onChange={handleChange}
+          rows="3"
+          placeholder="What do you remember?"
+        />
       </label>
 
       {error && <p className="error">{error}</p>}
@@ -100,6 +211,8 @@ function AddPlaceForm({ onAdd, onCancel }) {
           Cancel
         </button>
       </div>
+
+      <p className="credit">Place search © OpenStreetMap contributors</p>
     </form>
   )
 }
