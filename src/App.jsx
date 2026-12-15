@@ -3,6 +3,22 @@ import Globe from 'react-globe.gl'
 import { samplePlaces } from './places'
 import AddPlaceForm from './AddPlaceForm'
 
+// The name we save under in the browser's storage.
+const STORAGE_KEY = 'travel-globe-places'
+
+// Looks for saved places. If there are none (first visit), use the samples.
+function loadPlaces() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved !== null) {
+      return JSON.parse(saved)
+    }
+  } catch (error) {
+    console.error('Could not read saved places:', error)
+  }
+  return samplePlaces
+}
+
 function App() {
   const globeRef = useRef()
 
@@ -12,7 +28,7 @@ function App() {
   })
 
   // NEW: the list of places is now state, starting with the samples.
-  const [places, setPlaces] = useState(samplePlaces)
+  const [places, setPlaces] = useState(loadPlaces)
 
   const [selected, setSelected] = useState(null)
 
@@ -26,6 +42,15 @@ function App() {
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
+
+  // Saves the places to the browser every time the list changes.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(places))
+    } catch (error) {
+      console.error('Could not save places:', error)
+    }
+  }, [places])
 
   useEffect(() => {
     const controls = globeRef.current.controls()
