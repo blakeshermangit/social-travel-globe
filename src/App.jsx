@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import { samplePlaces } from './places'
+import AddPlaceForm from './AddPlaceForm'
 
 function App() {
   const globeRef = useRef()
@@ -10,9 +11,13 @@ function App() {
     height: window.innerHeight,
   })
 
-  // NEW: remembers which place is currently selected.
-  // null means "nothing selected".
+  // NEW: the list of places is now state, starting with the samples.
+  const [places, setPlaces] = useState(samplePlaces)
+
   const [selected, setSelected] = useState(null)
+
+  // NEW: is the "Add a place" form showing?
+  const [formOpen, setFormOpen] = useState(false)
 
   useEffect(() => {
     function handleResize() {
@@ -22,22 +27,34 @@ function App() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // CHANGED: the globe spins only while nothing is selected.
-  // The [selected] at the end means "run this again whenever
-  // selected changes".
   useEffect(() => {
     const controls = globeRef.current.controls()
     controls.autoRotate = selected === null
     controls.autoRotateSpeed = 0.5
   }, [selected])
 
-  // NEW: runs when a pin is clicked. It receives the clicked place.
-  function handlePointClick(place) {
+  // Fly to a place and select it. Used by clicks and by newly added places.
+  function focusPlace(place) {
     setSelected(place)
     globeRef.current.pointOfView(
       { lat: place.lat, lng: place.lng, altitude: 1.8 },
       1000
     )
+  }
+
+  // NEW: add a place. [...places, newPlace] makes a new list with the
+  // old places plus the new one at the end.
+  function handleAddPlace(newPlace) {
+    setPlaces([...places, newPlace])
+    setFormOpen(false)
+    focusPlace(newPlace)
+  }
+
+  // NEW: remove a place. filter keeps every place EXCEPT the one with
+  // the matching id.
+  function handleRemovePlace(id) {
+    setPlaces(places.filter((place) => place.id !== id))
+    setSelected(null)
   }
 
   return (
@@ -49,15 +66,28 @@ function App() {
         globeImageUrl="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
         bumpImageUrl="https://unpkg.com/three-globe/example/img/earth-topology.png"
         backgroundImageUrl="https://unpkg.com/three-globe/example/img/night-sky.png"
-        pointsData={samplePlaces}
+        pointsData={places}
         pointLat="lat"
         pointLng="lng"
         pointColor={() => '#ffb347'}
         pointAltitude={0.06}
         pointRadius={0.4}
         pointLabel="name"
-        onPointClick={handlePointClick}
+        onPointClick={focusPlace}
       />
+
+      {!formOpen && (
+        <button className="add-button" onClick={() => setFormOpen(true)}>
+          + Add place
+        </button>
+      )}
+
+      {formOpen && (
+        <AddPlaceForm
+          onAdd={handleAddPlace}
+          onCancel={() => setFormOpen(false)}
+        />
+      )}
 
       {selected && (
         <div className="info-panel">
@@ -69,6 +99,12 @@ function App() {
             {selected.country} · {selected.visited}
           </p>
           <p>{selected.note}</p>
+          <button
+            className="remove-button"
+            onClick={() => handleRemovePlace(selected.id)}
+          >
+            Remove from globe
+          </button>
         </div>
       )}
     </>
