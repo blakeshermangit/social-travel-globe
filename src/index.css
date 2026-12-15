@@ -2,4 +2,55 @@ body {
   margin: 0;
   background: #000;
   overflow: hidden;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.info-panel {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  width: 300px;
+  padding: 20px 22px;
+  color: #eef2ff;
+  background: rgba(10, 14, 30, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+}
+
+.info-panel h2 {
+  margin: 0 0 4px;
+  font-size: 1.4rem;
+}
+
+.info-panel .meta {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: #9aa6d1;
+}
+
+.info-panel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.close-button {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: #9aa6d1;
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+
+/* On narrow screens (phones), stretch the panel across the bottom */
+@media (max-width: 600px) {
+  .info-panel {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
 }
