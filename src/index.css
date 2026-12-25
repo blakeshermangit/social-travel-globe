@@ -246,3 +246,125 @@ body {
   font-size: 0.7rem;
   color: #7f8bb5;
 }
+
+/* Lets a tall info panel scroll instead of running off the screen */
+.info-panel {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.thumb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.thumb button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1;
+  background: #d9534f;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.gallery {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.gallery img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+
+.gallery-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  font-size: 1.1rem;
+  background: rgba(0, 0, 0, 0.55);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.gallery-nav.prev {
+  left: 8px;
+}
+
+.gallery-nav.next {
+  right: 8px;
+}
+
+.gallery-count {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  padding: 2px 8px;
+  color: #fff;
+  font-size: 0.7rem;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 999px;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.88);
+  cursor: zoom-out;
+}
+
+.lightbox img {
+  max-width: 92vw;
+  max-height: 92vh;
+  border-radius: 8px;
+}
+
+.warning-banner {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: min(90vw, 480px);
+  padding: 10px 16px;
+  color: #ffd9a0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  background: rgba(60, 30, 10, 0.92);
+  border: 1px solid rgba(255, 179, 71, 0.5);
+  border-radius: 10px;
+}

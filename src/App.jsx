@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import { samplePlaces } from './places'
 import AddPlaceForm from './AddPlaceForm'
+import PhotoGallery from './PhotoGallery' // NEW
 
-// The name we save under in the browser's storage.
 const STORAGE_KEY = 'travel-globe-places'
 
-// Looks for saved places. If there are none (first visit), use the samples.
 function loadPlaces() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
@@ -19,6 +18,18 @@ function loadPlaces() {
   return samplePlaces
 }
 
+// NEW: saves the list. Gives back true if it worked, false if the
+// browser refused (for example, because storage is full).
+function savePlaces(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+    return true
+  } catch (error) {
+    console.error('Could not save places:', error)
+    return false
+  }
+}
+
 function App() {
   const globeRef = useRef()
 
@@ -27,13 +38,12 @@ function App() {
     height: window.innerHeight,
   })
 
-  // NEW: the list of places is now state, starting with the samples.
   const [places, setPlaces] = useState(loadPlaces)
-
   const [selected, setSelected] = useState(null)
-
-  // NEW: is the "Add a place" form showing?
   const [formOpen, setFormOpen] = useState(false)
+
+  // NEW: true when the last save didn't work.
+  const [saveFailed, setSaveFailed] = useState(false)
 
   useEffect(() => {
     function handleResize() {
@@ -43,22 +53,18 @@ function App() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // Saves the places to the browser every time the list changes.
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(places))
-    } catch (error) {
-      console.error('Could not save places:', error)
-    }
-  }, [places])
-
   useEffect(() => {
     const controls = globeRef.current.controls()
     controls.autoRotate = selected === null
     controls.autoRotateSpeed = 0.5
   }, [selected])
 
-  // Fly to a place and select it. Used by clicks and by newly added places.
+  // NEW: one place that both updates the screen AND saves.
+  function updatePlaces(newList) {
+    setPlaces(newList)
+    setSaveFailed(!savePlaces(newList))
+  }
+
   function focusPlace(place) {
     setSelected(place)
     globeRef.current.pointOfView(
@@ -67,18 +73,14 @@ function App() {
     )
   }
 
-  // NEW: add a place. [...places, newPlace] makes a new list with the
-  // old places plus the new one at the end.
   function handleAddPlace(newPlace) {
-    setPlaces([...places, newPlace])
+    updatePlaces([...places, newPlace])
     setFormOpen(false)
     focusPlace(newPlace)
   }
 
-  // NEW: remove a place. filter keeps every place EXCEPT the one with
-  // the matching id.
   function handleRemovePlace(id) {
-    setPlaces(places.filter((place) => place.id !== id))
+    updatePlaces(places.filter((place) => place.id !== id))
     setSelected(null)
   }
 
@@ -100,6 +102,14 @@ function App() {
         pointLabel="name"
         onPointClick={focusPlace}
       />
+
+      {/* NEW: warning if saving failed */}
+      {saveFailed && (
+        <div className="warning-banner">
+          Your browser's storage is full, so your latest change won't be
+          remembered after a refresh. Remove a photo or a place to free space.
+        </div>
+      )}
 
       {!formOpen && (
         <button className="add-button" onClick={() => setFormOpen(true)}>
@@ -123,6 +133,10 @@ function App() {
           <p className="meta">
             {selected.country} · {selected.visited}
           </p>
+
+          {/* NEW: the key makes the gallery start fresh for each place */}
+          <PhotoGallery key={selected.id} photos={selected.photos} />
+
           <p>{selected.note}</p>
           <button
             className="remove-button"

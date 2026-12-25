@@ -1,31 +1,32 @@
 import { useState } from 'react'
+import { compressImage } from './imageUtils' // NEW
 
-// The blank starting values for the text fields.
 const emptyForm = {
   name: '',
   visited: '',
   note: '',
 }
 
+// NEW: the most photos allowed on one place for now.
+const MAX_PHOTOS = 4
+
 function AddPlaceForm({ onAdd, onCancel }) {
   const [form, setForm] = useState(emptyForm)
-
-  // What you typed into the search box.
   const [query, setQuery] = useState('')
-  // The list of matches that came back from the search.
   const [results, setResults] = useState([])
-  // The match you picked (holds the coordinates and country).
   const [chosen, setChosen] = useState(null)
-  // True while we're waiting for the search to answer.
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
+
+  // NEW: the shrunken photos for this place, and whether we're busy shrinking.
+  const [photos, setPhotos] = useState([])
+  const [processing, setProcessing] = useState(false)
 
   function handleChange(event) {
     const { name, value } = event.target
     setForm({ ...form, [name]: value })
   }
 
-  // Sends the search to Nominatim. "async" lets us use "await" below.
   async function handleSearch() {
     const text = query.trim()
     if (!text) return
@@ -35,17 +36,15 @@ function AddPlaceForm({ onAdd, onCancel }) {
     setResults([])
 
     try {
-      // URLSearchParams safely builds the "?q=...&format=..." part.
       const url =
         'https://nominatim.openstreetmap.org/search?' +
         new URLSearchParams({
           q: text,
           format: 'jsonv2',
-          addressdetails: '1', // also give us the country
-          limit: '5', // at most 5 matches
+          addressdetails: '1',
+          limit: '5',
         })
 
-      // "await" pauses here until the internet answers.
       const response = await fetch(url)
       if (!response.ok) {
         throw new Error('Search failed')
@@ -64,9 +63,7 @@ function AddPlaceForm({ onAdd, onCancel }) {
     setSearching(false)
   }
 
-  // Runs when you click one of the search results.
   function handleChoose(result) {
-    // Nominatim sends lat/lon as text, so we convert them to numbers.
     const shortName = result.name || result.display_name.split(',')[0]
 
     setChosen({
@@ -81,10 +78,56 @@ function AddPlaceForm({ onAdd, onCancel }) {
     setError('')
   }
 
-  // Lets you go back and search again.
-  function handleChange_place() {
+  function handleChangePlace() {
     setChosen(null)
     setQuery('')
+  }
+
+  // NEW: runs when you pick photo files.
+  async function handlePhotos(event) {
+    const files = Array.from(event.target.files)
+    event.target.value = '' // lets you pick the same file again later
+    if (files.length === 0) return
+
+    const room = MAX_PHOTOS - photos.length
+    if (room <= 0) {
+      setError(`Up to ${MAX_PHOTOS} photos per place for now.`)
+      return
+    }
+
+    setProcessing(true)
+    setError('')
+
+    const added = []
+    let skipped = 0
+
+    // Shrink the photos one at a time.
+    for (const file of files.slice(0, room)) {
+      try {
+        added.push(await compressImage(file))
+      } catch (err) {
+        console.error(err)
+        skipped += 1
+      }
+    }
+
+    // The (current) => ... form always uses the latest list of photos.
+    setPhotos((current) => [...current, ...added])
+
+    if (skipped > 0) {
+      setError(
+        "Some files couldn't be read. Phone HEIC photos often aren't supported; try a JPG or PNG."
+      )
+    } else if (files.length > room) {
+      setError(`Only ${MAX_PHOTOS} photos per place for now, so extras were skipped.`)
+    }
+
+    setProcessing(false)
+  }
+
+  // NEW: removes one photo from the list by its position.
+  function removePhoto(position) {
+    setPhotos(photos.filter((photo, i) => i !== position))
   }
 
   function handleSubmit(event) {
@@ -108,11 +151,13 @@ function AddPlaceForm({ onAdd, onCancel }) {
       lng: chosen.lng,
       visited: form.visited.trim(),
       note: form.note.trim(),
+      photos, // NEW
     })
 
     setForm(emptyForm)
     setChosen(null)
     setQuery('')
+    setPhotos([]) // NEW
     setError('')
   }
 
@@ -129,8 +174,6 @@ function AddPlaceForm({ onAdd, onCancel }) {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  // Enter would normally submit the whole form.
-                  // Here we make it run the search instead.
                   if (event.key === 'Enter') {
                     event.preventDefault()
                     handleSearch()
@@ -166,7 +209,7 @@ function AddPlaceForm({ onAdd, onCancel }) {
       {chosen && (
         <div className="chosen">
           <p>{chosen.label}</p>
-          <button type="button" onClick={handleChange_place}>
+          <button type="button" onClick={handleChangePlace}>
             Change place
           </button>
         </div>
@@ -203,10 +246,39 @@ function AddPlaceForm({ onAdd, onCancel }) {
         />
       </label>
 
+      {/* NEW: photo picker and thumbnails */}
+      <label>
+        Photos (up to {MAX_PHOTOS})
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handlePhotos}
+          disabled={processing}
+        />
+      </label>
+
+      {processing && <p className="hint">Preparing photos...</p>}
+
+      {photos.length > 0 && (
+        <div className="thumb-row">
+          {photos.map((src, i) => (
+            <div className="thumb" key={i}>
+              <img src={src} alt={`Selected photo ${i + 1}`} />
+              <button type="button" onClick={() => removePhoto(i)}>
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {error && <p className="error">{error}</p>}
 
       <div className="form-buttons">
-        <button type="submit">Add to globe</button>
+        <button type="submit" disabled={processing}>
+          Add to globe
+        </button>
         <button type="button" className="secondary" onClick={onCancel}>
           Cancel
         </button>
