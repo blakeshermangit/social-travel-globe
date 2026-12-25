@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { compressImage } from './imageUtils' // NEW
+import { compressImage } from './imageUtils'
+import { isDateValue } from './dateUtils'
 
 const emptyForm = {
   name: '',
@@ -7,20 +8,48 @@ const emptyForm = {
   note: '',
 }
 
-// NEW: the most photos allowed on one place for now.
 const MAX_PHOTOS = 4
 
-function AddPlaceForm({ onAdd, onCancel }) {
-  const [form, setForm] = useState(emptyForm)
+// "place" is optional. If App hands us one, we are EDITING it.
+// If not, we are ADDING a new one.
+// onSave is called with the finished place; onCancel closes the form.
+function PlaceForm({ place, onSave, onCancel }) {
+  const editing = Boolean(place)
+
+  // The () => ... form means "work out the starting value once".
+  const [form, setForm] = useState(() =>
+    place
+      ? {
+          name: place.name || '',
+          visited: place.visited || '',
+          note: place.note || '',
+        }
+      : emptyForm
+  )
+
+  // When editing, the location is already known, so we start with it chosen.
+  const [chosen, setChosen] = useState(() =>
+    place
+      ? {
+          lat: place.lat,
+          lng: place.lng,
+          country: place.country || '',
+          countryCode: place.countryCode || '',
+          label: [place.name, place.country].filter(Boolean).join(', '),
+        }
+      : null
+  )
+
+  const [photos, setPhotos] = useState(() => (place ? place.photos || [] : []))
+
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
-  const [chosen, setChosen] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [processing, setProcessing] = useState(false)
   const [error, setError] = useState('')
 
-  // NEW: the shrunken photos for this place, and whether we're busy shrinking.
-  const [photos, setPhotos] = useState([])
-  const [processing, setProcessing] = useState(false)
+  // True when the saved date is old free text like "June 2023".
+  const legacyDate = form.visited !== '' && !isDateValue(form.visited)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -83,10 +112,9 @@ function AddPlaceForm({ onAdd, onCancel }) {
     setQuery('')
   }
 
-  // NEW: runs when you pick photo files.
   async function handlePhotos(event) {
     const files = Array.from(event.target.files)
-    event.target.value = '' // lets you pick the same file again later
+    event.target.value = ''
     if (files.length === 0) return
 
     const room = MAX_PHOTOS - photos.length
@@ -101,7 +129,6 @@ function AddPlaceForm({ onAdd, onCancel }) {
     const added = []
     let skipped = 0
 
-    // Shrink the photos one at a time.
     for (const file of files.slice(0, room)) {
       try {
         added.push(await compressImage(file))
@@ -111,7 +138,6 @@ function AddPlaceForm({ onAdd, onCancel }) {
       }
     }
 
-    // The (current) => ... form always uses the latest list of photos.
     setPhotos((current) => [...current, ...added])
 
     if (skipped > 0) {
@@ -125,7 +151,6 @@ function AddPlaceForm({ onAdd, onCancel }) {
     setProcessing(false)
   }
 
-  // NEW: removes one photo from the list by its position.
   function removePhoto(position) {
     setPhotos(photos.filter((photo, i) => i !== position))
   }
@@ -142,28 +167,26 @@ function AddPlaceForm({ onAdd, onCancel }) {
       return
     }
 
-    onAdd({
-      id: Date.now(),
+    // "...place" copies every field the place already had, then the lines
+    // after it overwrite the ones the form controls. When adding, "place"
+    // is undefined and the spread does nothing.
+    onSave({
+      ...place,
+      id: editing ? place.id : Date.now(),
       name: form.name.trim(),
       country: chosen.country,
       countryCode: chosen.countryCode,
       lat: chosen.lat,
       lng: chosen.lng,
-      visited: form.visited.trim(),
+      visited: form.visited,
       note: form.note.trim(),
-      photos, // NEW
+      photos,
     })
-
-    setForm(emptyForm)
-    setChosen(null)
-    setQuery('')
-    setPhotos([]) // NEW
-    setError('')
   }
 
   return (
     <form className="form-panel" onSubmit={handleSubmit}>
-      <h2>Add a place</h2>
+      <h2>{editing ? 'Edit place' : 'Add a place'}</h2>
 
       {!chosen && (
         <>
@@ -209,9 +232,15 @@ function AddPlaceForm({ onAdd, onCancel }) {
       {chosen && (
         <div className="chosen">
           <p>{chosen.label}</p>
-          <button type="button" onClick={handleChangePlace}>
-            Change place
-          </button>
+          {editing ? (
+            <span className="chosen-note">
+              To move this place, remove it and add it again.
+            </span>
+          ) : (
+            <button type="button" onClick={handleChangePlace}>
+              Change place
+            </button>
+          )}
         </div>
       )}
 
@@ -228,12 +257,18 @@ function AddPlaceForm({ onAdd, onCancel }) {
       <label>
         When did you visit?
         <input
+          type="date"
           name="visited"
-          value={form.visited}
+          value={isDateValue(form.visited) ? form.visited : ''}
           onChange={handleChange}
-          placeholder="June 2023"
         />
       </label>
+
+      {legacyDate && (
+        <p className="hint">
+          Previously entered as "{form.visited}". Pick a date above to replace it.
+        </p>
+      )}
 
       <label>
         Memory
@@ -246,7 +281,6 @@ function AddPlaceForm({ onAdd, onCancel }) {
         />
       </label>
 
-      {/* NEW: photo picker and thumbnails */}
       <label>
         Photos (up to {MAX_PHOTOS})
         <input
@@ -277,7 +311,7 @@ function AddPlaceForm({ onAdd, onCancel }) {
 
       <div className="form-buttons">
         <button type="submit" disabled={processing}>
-          Add to globe
+          {editing ? 'Save changes' : 'Add to globe'}
         </button>
         <button type="button" className="secondary" onClick={onCancel}>
           Cancel
@@ -289,4 +323,4 @@ function AddPlaceForm({ onAdd, onCancel }) {
   )
 }
 
-export default AddPlaceForm
+export default PlaceForm

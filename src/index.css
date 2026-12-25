@@ -368,3 +368,33 @@ body {
   border: 1px solid rgba(255, 179, 71, 0.5);
   border-radius: 10px;
 }
+
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.panel-actions .remove-button {
+  margin-top: 0;
+}
+
+.edit-button {
+  padding: 7px 14px;
+  color: #ffb347;
+  font-size: 0.85rem;
+  background: none;
+  border: 1px solid rgba(255, 179, 71, 0.5);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* Makes the calendar popup and its icon match the dark panel */
+.form-panel input[type='date'] {
+  color-scheme: dark;
+}
+
+.chosen-note {
+  font-size: 0.75rem;
+  color: #9aa6d1;
+}

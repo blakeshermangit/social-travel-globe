@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import { samplePlaces } from './places'
-import AddPlaceForm from './AddPlaceForm'
-import PhotoGallery from './PhotoGallery' // NEW
+import PlaceForm from './PlaceForm' // CHANGED: was AddPlaceForm
+import PhotoGallery from './PhotoGallery'
+import { formatVisited } from './dateUtils' // NEW
 
 const STORAGE_KEY = 'travel-globe-places'
 
@@ -18,8 +19,6 @@ function loadPlaces() {
   return samplePlaces
 }
 
-// NEW: saves the list. Gives back true if it worked, false if the
-// browser refused (for example, because storage is full).
 function savePlaces(list) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
@@ -41,9 +40,10 @@ function App() {
   const [places, setPlaces] = useState(loadPlaces)
   const [selected, setSelected] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
-
-  // NEW: true when the last save didn't work.
   const [saveFailed, setSaveFailed] = useState(false)
+
+  // NEW: the place being edited (null means we're not editing anything).
+  const [editing, setEditing] = useState(null)
 
   useEffect(() => {
     function handleResize() {
@@ -59,7 +59,6 @@ function App() {
     controls.autoRotateSpeed = 0.5
   }, [selected])
 
-  // NEW: one place that both updates the screen AND saves.
   function updatePlaces(newList) {
     setPlaces(newList)
     setSaveFailed(!savePlaces(newList))
@@ -79,10 +78,33 @@ function App() {
     focusPlace(newPlace)
   }
 
+  // NEW: swap the edited place into the list. map goes through every
+  // place and keeps it, except the one with the matching id, which is
+  // replaced by the updated version.
+  function handleEditPlace(updated) {
+    updatePlaces(places.map((p) => (p.id === updated.id ? updated : p)))
+    setEditing(null)
+    setSelected(updated) // so the info panel shows the new details
+  }
+
   function handleRemovePlace(id) {
     updatePlaces(places.filter((place) => place.id !== id))
     setSelected(null)
+    setEditing(null)
   }
+
+  function startEditing(place) {
+    setFormOpen(false)
+    setEditing(place)
+  }
+
+  // Shown under the place name: country and date, with a dot between
+  // them, skipping whichever is empty.
+  const metaLine = selected
+    ? [selected.country, formatVisited(selected.visited)]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
 
   return (
     <>
@@ -103,7 +125,6 @@ function App() {
         onPointClick={focusPlace}
       />
 
-      {/* NEW: warning if saving failed */}
       {saveFailed && (
         <div className="warning-banner">
           Your browser's storage is full, so your latest change won't be
@@ -111,16 +132,26 @@ function App() {
         </div>
       )}
 
-      {!formOpen && (
+      {!formOpen && !editing && (
         <button className="add-button" onClick={() => setFormOpen(true)}>
           + Add place
         </button>
       )}
 
       {formOpen && (
-        <AddPlaceForm
-          onAdd={handleAddPlace}
+        <PlaceForm
+          onSave={handleAddPlace}
           onCancel={() => setFormOpen(false)}
+        />
+      )}
+
+      {/* The key makes the form start fresh for each place being edited. */}
+      {editing && (
+        <PlaceForm
+          key={editing.id}
+          place={editing}
+          onSave={handleEditPlace}
+          onCancel={() => setEditing(null)}
         />
       )}
 
@@ -130,20 +161,31 @@ function App() {
             ×
           </button>
           <h2>{selected.name}</h2>
-          <p className="meta">
-            {selected.country} · {selected.visited}
-          </p>
+          <p className="meta">{metaLine}</p>
 
-          {/* NEW: the key makes the gallery start fresh for each place */}
-          <PhotoGallery key={selected.id} photos={selected.photos} />
+          {/* The key now includes the photo count, so the gallery resets
+              if photos are added or removed during an edit. */}
+          <PhotoGallery
+            key={`${selected.id}-${(selected.photos || []).length}`}
+            photos={selected.photos}
+          />
 
           <p>{selected.note}</p>
-          <button
-            className="remove-button"
-            onClick={() => handleRemovePlace(selected.id)}
-          >
-            Remove from globe
-          </button>
+
+          <div className="panel-actions">
+            <button
+              className="edit-button"
+              onClick={() => startEditing(selected)}
+            >
+              Edit
+            </button>
+            <button
+              className="remove-button"
+              onClick={() => handleRemovePlace(selected.id)}
+            >
+              Remove from globe
+            </button>
+          </div>
         </div>
       )}
     </>
