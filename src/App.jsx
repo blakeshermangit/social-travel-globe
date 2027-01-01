@@ -10,8 +10,8 @@ import {
   deletePlace,
 } from './placesApi'
 
-function App({ user, onSignOut }) {  const globeRef = useRef()
-
+function App({ user, profile, onSignOut }) {
+  const globeRef = useRef()
   const [size, setSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -34,14 +34,14 @@ function App({ user, onSignOut }) {  const globeRef = useRef()
 
   // Load this user's places from the database when the app opens.
   useEffect(() => {
-    fetchPlaces()
+    fetchPlaces(user.id)
       .then(setPlaces)
       .catch((err) => {
         console.error(err)
         setErrorMessage("Couldn't load your places. Try refreshing.")
       })
       .finally(() => setLoadingPlaces(false))
-  }, [])
+  }, [user.id])
 
   useEffect(() => {
     const controls = globeRef.current.controls()
@@ -103,12 +103,16 @@ function App({ user, onSignOut }) {  const globeRef = useRef()
   }
 
   const metaLine = selected
-    ? [selected.country, formatVisited(selected.visited)]
+    ? [
+        selected.country,
+        formatVisited(selected.visited),
+        selected.isPublic ? 'Public' : 'Private',
+      ]
         .filter(Boolean)
         .join(' · ')
     : ''
-
-  return (
+  
+    return (
     <>
       <Globe
         ref={globeRef}
@@ -128,8 +132,7 @@ function App({ user, onSignOut }) {  const globeRef = useRef()
       />
 
       <button className="signout-button" onClick={onSignOut}>
-        Sign out
-      </button>
+      Sign out · @{profile.username}      </button>
 
       {errorMessage && <div className="warning-banner">{errorMessage}</div>}
 

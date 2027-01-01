@@ -51,6 +51,7 @@ function PlaceForm({ place, onSave, onCancel }) {
       : []
   )
 
+  const [isPublic, setIsPublic] = useState(() => (place ? place.isPublic : false))
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -194,6 +195,7 @@ function PlaceForm({ place, onSave, onCancel }) {
       visited: form.visited,
       note: form.note.trim(),
       photoItems: photos,
+      isPublic
     })
   }
 
@@ -319,6 +321,15 @@ function PlaceForm({ place, onSave, onCancel }) {
           ))}
         </div>
       )}
+
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={isPublic}
+          onChange={(e) => setIsPublic(e.target.checked)}
+        />
+        Make this place public
+      </label>
 
       {error && <p className="error">{error}</p>}
 

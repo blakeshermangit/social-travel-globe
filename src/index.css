@@ -500,3 +500,17 @@ body {
   font-size: 0.9rem;
   text-align: center;
 }
+
+.form-panel .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #eef2ff;
+}
+
+.form-panel .checkbox-row input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}

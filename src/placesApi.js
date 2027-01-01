@@ -18,6 +18,7 @@ function fromRow(row, urlMap = {}) {
     note: row.note || '',
     photos: paths,
     photoUrls: paths.map((p) => urlMap[p] || ''),
+    isPublic: row.is_public,
   }
 }
 
@@ -31,6 +32,7 @@ function toRow(place, photoPaths) {
     visited: isDateValue(place.visited) ? place.visited : null,
     note: place.note || null,
     photos: photoPaths,
+    is_public: place.isPublic ?? false,
   }
 }
 
@@ -81,10 +83,11 @@ async function resolvePhotos(items, userId) {
   return { paths, uploaded }
 }
 
-export async function fetchPlaces() {
+export async function fetchPlaces(userId) {
   const { data, error } = await supabase
     .from('places')
     .select('*')
+    .eq('user_id', userId)
     .order('created_at')
   if (error) throw error
 
