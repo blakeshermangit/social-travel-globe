@@ -5,13 +5,12 @@ import PhotoGallery from './PhotoGallery'
 import { formatVisited } from './dateUtils'
 import {
   fetchPlaces,
-  insertPlace,
-  updatePlaceRow,
-  deletePlaceRow,
+  addPlace,
+  editPlace,
+  deletePlace,
 } from './placesApi'
 
-function App({ onSignOut }) {
-  const globeRef = useRef()
+function App({ user, onSignOut }) {  const globeRef = useRef()
 
   const [size, setSize] = useState({
     width: window.innerWidth,
@@ -61,7 +60,7 @@ function App({ onSignOut }) {
   // Each handler waits for the database, then updates the screen.
   async function handleAddPlace(newPlace) {
     try {
-      const saved = await insertPlace(newPlace)
+      const saved = await addPlace(newPlace, newPlace.photoItems || [], user.id)
       setPlaces((current) => [...current, saved])
       setFormOpen(false)
       setErrorMessage('')
@@ -74,7 +73,7 @@ function App({ onSignOut }) {
 
   async function handleEditPlace(updated) {
     try {
-      const saved = await updatePlaceRow(updated)
+      const saved = await editPlace(updated, updated.photoItems || [], user.id)
       setPlaces((current) => current.map((p) => (p.id === saved.id ? saved : p)))
       setEditing(null)
       setSelected(saved)
@@ -87,7 +86,7 @@ function App({ onSignOut }) {
 
   async function handleRemovePlace(id) {
     try {
-      await deletePlaceRow(id)
+      await deletePlace(places.find((p) => p.id === id))
       setPlaces((current) => current.filter((p) => p.id !== id))
       setSelected(null)
       setEditing(null)
@@ -171,10 +170,10 @@ function App({ onSignOut }) {
           <p className="meta">{metaLine}</p>
 
           <PhotoGallery
-            key={`${selected.id}-${(selected.photos || []).length}`}
-            photos={selected.photos}
+            key={`${selected.id}-${(selected.photoUrls || []).length}`}
+            photos={selected.photoUrls}
           />
-
+          
           <p>{selected.note}</p>
 
           <div className="panel-actions">

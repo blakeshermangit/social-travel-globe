@@ -40,7 +40,16 @@ function PlaceForm({ place, onSave, onCancel }) {
       : null
   )
 
-  const [photos, setPhotos] = useState(() => (place ? place.photos || [] : []))
+  // Each photo is { id, path, src }. path is null until it's uploaded.
+  const [photos, setPhotos] = useState(() =>
+    place
+      ? (place.photos || []).map((path, i) => ({
+          id: path,
+          path,
+          src: (place.photoUrls || [])[i],
+        }))
+      : []
+  )
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -131,7 +140,11 @@ function PlaceForm({ place, onSave, onCancel }) {
 
     for (const file of files.slice(0, room)) {
       try {
-        added.push(await compressImage(file))
+                added.push({
+          id: crypto.randomUUID(),
+          path: null,
+          src: await compressImage(file),
+        })
       } catch (err) {
         console.error(err)
         skipped += 1
@@ -180,7 +193,7 @@ function PlaceForm({ place, onSave, onCancel }) {
       lng: chosen.lng,
       visited: form.visited,
       note: form.note.trim(),
-      photos,
+      photoItems: photos,
     })
   }
 
@@ -296,9 +309,9 @@ function PlaceForm({ place, onSave, onCancel }) {
 
       {photos.length > 0 && (
         <div className="thumb-row">
-          {photos.map((src, i) => (
-            <div className="thumb" key={i}>
-              <img src={src} alt={`Selected photo ${i + 1}`} />
+          {photos.map((item, i) => (
+            <div className="thumb" key={item.i}>
+              <img src={item.src} alt={`Selected photo ${i + 1}`} />
               <button type="button" onClick={() => removePhoto(i)}>
                 ×
               </button>
