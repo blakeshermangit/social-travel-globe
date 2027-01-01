@@ -161,9 +161,8 @@ function App({ user, onSignOut }) {  const globeRef = useRef()
         />
       )}
 
-      {selected && (
-        <div className="info-panel">
-          <button className="close-button" onClick={() => setSelected(null)}>
+      {selected && !editing && (
+        <div className="info-panel">          <button className="close-button" onClick={() => setSelected(null)}>
             ×
           </button>
           <h2>{selected.name}</h2>
