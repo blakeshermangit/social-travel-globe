@@ -1,33 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
-import { samplePlaces } from './places'
-import PlaceForm from './PlaceForm' // CHANGED: was AddPlaceForm
+import PlaceForm from './PlaceForm'
 import PhotoGallery from './PhotoGallery'
-import { formatVisited } from './dateUtils' // NEW
+import { formatVisited } from './dateUtils'
+import {
+  fetchPlaces,
+  insertPlace,
+  updatePlaceRow,
+  deletePlaceRow,
+} from './placesApi'
 
-const STORAGE_KEY = 'travel-globe-places'
-
-function loadPlaces() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved !== null) {
-      return JSON.parse(saved)
-    }
-  } catch (error) {
-    console.error('Could not read saved places:', error)
-  }
-  return samplePlaces
-}
-
-function savePlaces(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-    return true
-  } catch (error) {
-    console.error('Could not save places:', error)
-    return false
-  }
-}
 function App({ onSignOut }) {
   const globeRef = useRef()
 
@@ -36,13 +18,12 @@ function App({ onSignOut }) {
     height: window.innerHeight,
   })
 
-  const [places, setPlaces] = useState(loadPlaces)
+  const [places, setPlaces] = useState([])
+  const [loadingPlaces, setLoadingPlaces] = useState(true)
   const [selected, setSelected] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
-
-  // NEW: the place being edited (null means we're not editing anything).
   const [editing, setEditing] = useState(null)
+  const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
     function handleResize() {
@@ -52,16 +33,22 @@ function App({ onSignOut }) {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  // Load this user's places from the database when the app opens.
+  useEffect(() => {
+    fetchPlaces()
+      .then(setPlaces)
+      .catch((err) => {
+        console.error(err)
+        setErrorMessage("Couldn't load your places. Try refreshing.")
+      })
+      .finally(() => setLoadingPlaces(false))
+  }, [])
+
   useEffect(() => {
     const controls = globeRef.current.controls()
     controls.autoRotate = selected === null
     controls.autoRotateSpeed = 0.5
   }, [selected])
-
-  function updatePlaces(newList) {
-    setPlaces(newList)
-    setSaveFailed(!savePlaces(newList))
-  }
 
   function focusPlace(place) {
     setSelected(place)
@@ -71,25 +58,44 @@ function App({ onSignOut }) {
     )
   }
 
-  function handleAddPlace(newPlace) {
-    updatePlaces([...places, newPlace])
-    setFormOpen(false)
-    focusPlace(newPlace)
+  // Each handler waits for the database, then updates the screen.
+  async function handleAddPlace(newPlace) {
+    try {
+      const saved = await insertPlace(newPlace)
+      setPlaces((current) => [...current, saved])
+      setFormOpen(false)
+      setErrorMessage('')
+      focusPlace(saved)
+    } catch (err) {
+      console.error(err)
+      setErrorMessage("Couldn't save that place. Please try again.")
+    }
   }
 
-  // NEW: swap the edited place into the list. map goes through every
-  // place and keeps it, except the one with the matching id, which is
-  // replaced by the updated version.
-  function handleEditPlace(updated) {
-    updatePlaces(places.map((p) => (p.id === updated.id ? updated : p)))
-    setEditing(null)
-    setSelected(updated) // so the info panel shows the new details
+  async function handleEditPlace(updated) {
+    try {
+      const saved = await updatePlaceRow(updated)
+      setPlaces((current) => current.map((p) => (p.id === saved.id ? saved : p)))
+      setEditing(null)
+      setSelected(saved)
+      setErrorMessage('')
+    } catch (err) {
+      console.error(err)
+      setErrorMessage("Couldn't save your changes. Please try again.")
+    }
   }
 
-  function handleRemovePlace(id) {
-    updatePlaces(places.filter((place) => place.id !== id))
-    setSelected(null)
-    setEditing(null)
+  async function handleRemovePlace(id) {
+    try {
+      await deletePlaceRow(id)
+      setPlaces((current) => current.filter((p) => p.id !== id))
+      setSelected(null)
+      setEditing(null)
+      setErrorMessage('')
+    } catch (err) {
+      console.error(err)
+      setErrorMessage("Couldn't remove that place. Please try again.")
+    }
   }
 
   function startEditing(place) {
@@ -97,8 +103,6 @@ function App({ onSignOut }) {
     setEditing(place)
   }
 
-  // Shown under the place name: country and date, with a dot between
-  // them, skipping whichever is empty.
   const metaLine = selected
     ? [selected.country, formatVisited(selected.visited)]
         .filter(Boolean)
@@ -127,12 +131,13 @@ function App({ onSignOut }) {
       <button className="signout-button" onClick={onSignOut}>
         Sign out
       </button>
-     
-      {saveFailed && (
-        <div className="warning-banner">
-          Your browser's storage is full, so your latest change won't be
-          remembered after a refresh. Remove a photo or a place to free space.
-        </div>
+
+      {errorMessage && <div className="warning-banner">{errorMessage}</div>}
+
+      {!loadingPlaces && places.length === 0 && !formOpen && (
+        <p className="empty-hint">
+          Your globe is empty. Click "+ Add place" to mark somewhere you've been.
+        </p>
       )}
 
       {!formOpen && !editing && (
@@ -148,7 +153,6 @@ function App({ onSignOut }) {
         />
       )}
 
-      {/* The key makes the form start fresh for each place being edited. */}
       {editing && (
         <PlaceForm
           key={editing.id}
@@ -166,8 +170,6 @@ function App({ onSignOut }) {
           <h2>{selected.name}</h2>
           <p className="meta">{metaLine}</p>
 
-          {/* The key now includes the photo count, so the gallery resets
-              if photos are added or removed during an edit. */}
           <PhotoGallery
             key={`${selected.id}-${(selected.photos || []).length}`}
             photos={selected.photos}

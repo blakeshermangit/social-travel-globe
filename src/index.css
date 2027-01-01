@@ -488,3 +488,15 @@ body {
   border-radius: 999px;
   cursor: pointer;
 }
+
+.empty-hint {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  margin: 0;
+  color: #9aa6d1;
+  font-size: 0.9rem;
+  text-align: center;
+}
