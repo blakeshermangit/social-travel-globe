@@ -1,4 +1,3 @@
-import { supabase } from './lib/supabaseClient'
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import { samplePlaces } from './places'
@@ -29,8 +28,7 @@ function savePlaces(list) {
     return false
   }
 }
-
-function App() {
+function App({ onSignOut }) {
   const globeRef = useRef()
 
   const [size, setSize] = useState({
@@ -52,23 +50,6 @@ function App() {
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-  }, [])
-
-    // TEMPORARY: checks that the app can reach your Supabase project.
-  useEffect(() => {
-    supabase
-      .from('places')
-      .select('id')
-      .limit(1)
-      .then(({ error }) => {
-        if (!error) {
-          console.log('Supabase: connected')
-        } else if (error.code === '42501') {
-          console.log('Supabase: connected, and the database is locked to logged-in users')
-        } else {
-          console.log('Supabase problem:', error.message)
-        }
-      })
   }, [])
 
   useEffect(() => {
@@ -143,6 +124,10 @@ function App() {
         onPointClick={focusPlace}
       />
 
+      <button className="signout-button" onClick={onSignOut}>
+        Sign out
+      </button>
+     
       {saveFailed && (
         <div className="warning-banner">
           Your browser's storage is full, so your latest change won't be
