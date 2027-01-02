@@ -141,9 +141,9 @@ function App({ user, profile, onSignOut }) {
         ref={globeRef}
         width={size.width}
         height={size.height}
-        globeImageUrl="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
-        bumpImageUrl="https://unpkg.com/three-globe/example/img/earth-topology.png"
-        backgroundImageUrl="https://unpkg.com/three-globe/example/img/night-sky.png"
+        globeImageUrl="/earth-blue-marble.jpg"
+        bumpImageUrl="/earth-topology.png"
+        backgroundImageUrl="/night-sky.png"
         pointsData={places}
         pointLat="lat"
         pointLng="lng"
