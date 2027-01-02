@@ -73,3 +73,16 @@ export async function unfollowUser(myId, targetId) {
     .eq('following_id', targetId)
   if (error) throw error
 }
+
+// Basic facts about the PUBLIC places of several users at once.
+// (Supabase returns at most 1000 rows per request, plenty for now.)
+export async function getPublicPlaceSummaries(userIds) {
+  if (userIds.length === 0) return []
+  const { data, error } = await supabase
+    .from('places')
+    .select('user_id, lat, lng, country_code, created_at')
+    .in('user_id', userIds)
+    .eq('is_public', true)
+  if (error) throw error
+  return data
+}

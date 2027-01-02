@@ -1,3 +1,4 @@
+import FollowingPage from './FollowingPage'
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import PlaceForm from './PlaceForm'
@@ -14,6 +15,7 @@ function App({ user, profile, onSignOut }) {
     height: window.innerHeight,
   })
 
+  const [followingOpen, setFollowingOpen] = useState(false)
   const [places, setPlaces] = useState([])
   const [loadingPlaces, setLoadingPlaces] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -162,6 +164,24 @@ function App({ user, profile, onSignOut }) {
       >
         People
       </button>
+
+      <button
+        className="people-button following-button"
+        onClick={() => setFollowingOpen(true)}
+      >
+        Following
+      </button>
+
+      {followingOpen && (
+        <FollowingPage
+          userId={user.id}
+          onClose={() => setFollowingOpen(false)}
+          onVisit={(person) => {
+            setViewing(person)
+            setFollowingOpen(false)
+          }}
+        />
+      )}
 
       {peopleOpen && (
         <PeoplePanel
