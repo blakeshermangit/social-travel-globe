@@ -753,3 +753,20 @@ body {
   text-align: center;
   font-size: 0.75rem;
 }
+
+@media (max-width: 600px) {
+  .viewing-banner,
+  .warning-banner {
+    top: 108px;
+  }
+
+  .people-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .following-page {
+    padding: 16px;
+  }
+}
