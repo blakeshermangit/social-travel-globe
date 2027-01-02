@@ -514,3 +514,102 @@ body {
   width: auto;
   margin: 0;
 }
+
+.people-button {
+  position: fixed;
+  top: 64px;
+  left: 20px;
+  padding: 8px 14px;
+  color: #9aa6d1;
+  font-size: 0.85rem;
+  background: rgba(10, 14, 30, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.people-panel {
+  position: fixed;
+  top: 108px;
+  left: 20px;
+  width: 300px;
+  max-height: calc(100vh - 132px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  color: #eef2ff;
+  background: rgba(10, 14, 30, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+}
+
+.people-panel h2 {
+  margin: 0 0 4px;
+  font-size: 1.3rem;
+}
+
+.people-panel h3 {
+  margin: 18px 0 8px;
+  font-size: 0.9rem;
+  color: #9aa6d1;
+}
+
+.people-panel .meta {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: #9aa6d1;
+}
+
+.people-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: #eef2ff;
+  font: inherit;
+  font-size: 0.9rem;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+}
+
+.people-panel .search-row {
+  margin-bottom: 10px;
+}
+
+.people-panel .error {
+  margin: 8px 0;
+  font-size: 0.85rem;
+  color: #ff8a8a;
+}
+
+.people-panel .hint {
+  margin: 6px 0;
+  font-size: 0.8rem;
+  color: #7f8bb5;
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 0.9rem;
+}
+
+.person-row button {
+  padding: 5px 12px;
+  color: #eef2ff;
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.person-row button.primary {
+  color: #0b1020;
+  font-weight: 600;
+  background: #ffb347;
+}

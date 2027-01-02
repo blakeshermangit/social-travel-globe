@@ -1,3 +1,4 @@
+import PeoplePanel from './PeoplePanel'
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import PlaceForm from './PlaceForm'
@@ -17,6 +18,7 @@ function App({ user, profile, onSignOut }) {
     height: window.innerHeight,
   })
 
+  const [peopleOpen, setPeopleOpen] = useState(false)
   const [places, setPlaces] = useState([])
   const [loadingPlaces, setLoadingPlaces] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -134,6 +136,17 @@ function App({ user, profile, onSignOut }) {
       <button className="signout-button" onClick={onSignOut}>
       Sign out · @{profile.username}      </button>
 
+      <button className="people-button" onClick={() => setPeopleOpen(!peopleOpen)}>
+        People
+      </button>
+
+      {peopleOpen && (
+        <PeoplePanel userId={user.id} onClose={() => setPeopleOpen(false)} />
+      )}
+      {peopleOpen && (
+        <PeoplePanel userId={user.id} onClose={() => setPeopleOpen(false)} />
+      )}
+      
       {errorMessage && <div className="warning-banner">{errorMessage}</div>}
 
       {!loadingPlaces && places.length === 0 && !formOpen && (
