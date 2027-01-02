@@ -1,30 +1,32 @@
-import PeoplePanel from './PeoplePanel'
 import { useEffect, useRef, useState } from 'react'
 import Globe from 'react-globe.gl'
 import PlaceForm from './PlaceForm'
 import PhotoGallery from './PhotoGallery'
+import PeoplePanel from './PeoplePanel'
 import { formatVisited } from './dateUtils'
-import {
-  fetchPlaces,
-  addPlace,
-  editPlace,
-  deletePlace,
-} from './placesApi'
+import { fetchPlaces, addPlace, editPlace, deletePlace } from './placesApi'
 
 function App({ user, profile, onSignOut }) {
   const globeRef = useRef()
+
   const [size, setSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
   })
 
-  const [peopleOpen, setPeopleOpen] = useState(false)
   const [places, setPlaces] = useState([])
   const [loadingPlaces, setLoadingPlaces] = useState(true)
   const [selected, setSelected] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [errorMessage, setErrorMessage] = useState('')
+  const [peopleOpen, setPeopleOpen] = useState(false)
+
+  // null means "my own globe"; otherwise the person whose globe we're viewing.
+  const [viewing, setViewing] = useState(null)
+
+  const isOwnGlobe = viewing === null
+  const globeOwnerId = viewing ? viewing.id : user.id
 
   useEffect(() => {
     function handleResize() {
@@ -34,16 +36,34 @@ function App({ user, profile, onSignOut }) {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // Load this user's places from the database when the app opens.
+  // Loads whichever globe we're looking at, and reloads when it changes.
   useEffect(() => {
-    fetchPlaces(user.id)
-      .then(setPlaces)
+    let cancelled = false
+
+    setLoadingPlaces(true)
+    setPlaces([])
+    setSelected(null)
+    setEditing(null)
+    setFormOpen(false)
+    setErrorMessage('')
+    globeRef.current?.pointOfView({ lat: 20, lng: 0, altitude: 2.5 }, 1000)
+
+    fetchPlaces(globeOwnerId)
+      .then((list) => {
+        if (!cancelled) setPlaces(list)
+      })
       .catch((err) => {
         console.error(err)
-        setErrorMessage("Couldn't load your places. Try refreshing.")
+        if (!cancelled) setErrorMessage("Couldn't load places. Try refreshing.")
       })
-      .finally(() => setLoadingPlaces(false))
-  }, [user.id])
+      .finally(() => {
+        if (!cancelled) setLoadingPlaces(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [globeOwnerId])
 
   useEffect(() => {
     const controls = globeRef.current.controls()
@@ -59,7 +79,6 @@ function App({ user, profile, onSignOut }) {
     )
   }
 
-  // Each handler waits for the database, then updates the screen.
   async function handleAddPlace(newPlace) {
     try {
       const saved = await addPlace(newPlace, newPlace.photoItems || [], user.id)
@@ -108,13 +127,13 @@ function App({ user, profile, onSignOut }) {
     ? [
         selected.country,
         formatVisited(selected.visited),
-        selected.isPublic ? 'Public' : 'Private',
+        isOwnGlobe ? (selected.isPublic ? 'Public' : 'Private') : '',
       ]
         .filter(Boolean)
         .join(' · ')
     : ''
-  
-    return (
+
+  return (
     <>
       <Globe
         ref={globeRef}
@@ -134,41 +153,58 @@ function App({ user, profile, onSignOut }) {
       />
 
       <button className="signout-button" onClick={onSignOut}>
-      Sign out · @{profile.username}      </button>
+        Sign out · @{profile.username}
+      </button>
 
-      <button className="people-button" onClick={() => setPeopleOpen(!peopleOpen)}>
+      <button
+        className="people-button"
+        onClick={() => setPeopleOpen(!peopleOpen)}
+      >
         People
       </button>
 
       {peopleOpen && (
-        <PeoplePanel userId={user.id} onClose={() => setPeopleOpen(false)} />
+        <PeoplePanel
+          userId={user.id}
+          onClose={() => setPeopleOpen(false)}
+          onVisit={(person) => {
+            setViewing(person)
+            setPeopleOpen(false)
+          }}
+        />
       )}
-      {peopleOpen && (
-        <PeoplePanel userId={user.id} onClose={() => setPeopleOpen(false)} />
+
+      {viewing && (
+        <div className="viewing-banner">
+          <span>@{viewing.username}'s globe</span>
+          <button onClick={() => setViewing(null)}>Back to my globe</button>
+        </div>
       )}
-      
+
       {errorMessage && <div className="warning-banner">{errorMessage}</div>}
 
       {!loadingPlaces && places.length === 0 && !formOpen && (
         <p className="empty-hint">
-          Your globe is empty. Click "+ Add place" to mark somewhere you've been.
+          {isOwnGlobe
+            ? 'Your globe is empty. Click "+ Add place" to mark somewhere you\'ve been.'
+            : `@${viewing.username} hasn't shared any public places yet.`}
         </p>
       )}
 
-      {!formOpen && !editing && (
+      {isOwnGlobe && !formOpen && !editing && (
         <button className="add-button" onClick={() => setFormOpen(true)}>
           + Add place
         </button>
       )}
 
-      {formOpen && (
+      {isOwnGlobe && formOpen && (
         <PlaceForm
           onSave={handleAddPlace}
           onCancel={() => setFormOpen(false)}
         />
       )}
 
-      {editing && (
+      {isOwnGlobe && editing && (
         <PlaceForm
           key={editing.id}
           place={editing}
@@ -178,7 +214,8 @@ function App({ user, profile, onSignOut }) {
       )}
 
       {selected && !editing && (
-        <div className="info-panel">          <button className="close-button" onClick={() => setSelected(null)}>
+        <div className="info-panel">
+          <button className="close-button" onClick={() => setSelected(null)}>
             ×
           </button>
           <h2>{selected.name}</h2>
@@ -188,23 +225,25 @@ function App({ user, profile, onSignOut }) {
             key={`${selected.id}-${(selected.photoUrls || []).length}`}
             photos={selected.photoUrls}
           />
-          
+
           <p>{selected.note}</p>
 
-          <div className="panel-actions">
-            <button
-              className="edit-button"
-              onClick={() => startEditing(selected)}
-            >
-              Edit
-            </button>
-            <button
-              className="remove-button"
-              onClick={() => handleRemovePlace(selected.id)}
-            >
-              Remove from globe
-            </button>
-          </div>
+          {isOwnGlobe && (
+            <div className="panel-actions">
+              <button
+                className="edit-button"
+                onClick={() => startEditing(selected)}
+              >
+                Edit
+              </button>
+              <button
+                className="remove-button"
+                onClick={() => handleRemovePlace(selected.id)}
+              >
+                Remove from globe
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

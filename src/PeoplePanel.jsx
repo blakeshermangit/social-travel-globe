@@ -7,8 +7,7 @@ import {
   unfollowUser,
 } from './socialApi'
 
-function PeoplePanel({ userId, onClose }) {
-  const [query, setQuery] = useState('')
+function PeoplePanel({ userId, onClose, onVisit }) {  const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searched, setSearched] = useState(false)
   const [following, setFollowing] = useState([])
@@ -89,7 +88,7 @@ function PeoplePanel({ userId, onClose }) {
 
       {results.map((person) => (
         <div className="person-row" key={person.id}>
-          <span>@{person.username}</span>
+          <button className="link-button" onClick={() => onVisit(person)}>@{person.username}</button>
           {followingIds.includes(person.id) ? (
             <button onClick={() => handleUnfollow(person)}>Unfollow</button>
           ) : (
@@ -108,7 +107,7 @@ function PeoplePanel({ userId, onClose }) {
       {following.length === 0 && <p className="hint">You're not following anyone yet.</p>}
       {following.map((person) => (
         <div className="person-row" key={person.id}>
-          <span>@{person.username}</span>
+          <button className="link-button" onClick={() => onVisit(person)}>@{person.username}</button>
           <button onClick={() => handleUnfollow(person)}>Unfollow</button>
         </div>
       ))}
