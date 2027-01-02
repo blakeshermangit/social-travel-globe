@@ -770,3 +770,31 @@ body {
     padding: 16px;
   }
 }
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* Use the visible screen height on phones (ignored if unsupported) */
+.form-panel {
+  max-height: calc(100dvh - 40px);
+}
+.info-panel {
+  max-height: calc(100dvh - 48px);
+}
+.people-panel {
+  max-height: calc(100dvh - 132px);
+}
+.auth-screen {
+  min-height: 100dvh;
+}
+
+/* Stops iPhone Safari from zooming in when you tap a text box */
+@media (max-width: 600px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
